@@ -16,8 +16,11 @@ The NGINX stub-status listener stays on pod loopback. The sidecar exports its me
 Use a disposable Linux Kubernetes cluster with a default StorageClass. The lab uses kind with Docker Desktop. The first command below creates a new cluster named tp4.
 
 ~~~powershell
-kind create cluster --name tp4 --wait 5m --kubeconfig ../.tp4-tools/kubeconfig
-$env:KUBECONFIG = 'C:/DevOps/.tp4-tools/kubeconfig'
+$tools = 'C:/DevOps/.tp4-tools'
+New-Item -ItemType Directory -Force -Path $tools | Out-Null
+$env:Path = "$tools;$env:Path"
+$env:KUBECONFIG = "$tools/kubeconfig"
+kind create cluster --name tp4 --image kindest/node:v1.37.0 --wait 5m --kubeconfig $env:KUBECONFIG
 kubectl config current-context
 kubectl create namespace argocd
 kubectl apply --server-side -n argocd -k bootstrap/argocd
@@ -46,12 +49,12 @@ Both Applications should settle at Synced and Healthy. Run each port-forward in 
 | Interface | PowerShell command | Local address |
 | --- | --- | --- |
 | Argo CD | kubectl -n argocd port-forward svc/argocd-server 8080:443 | https://localhost:8080 |
-| Grafana | kubectl -n tp4-monitoring port-forward svc/tp4-monitoring-grafana 3000:80 | http://localhost:3000/d/tp4-gitops |
+| Grafana | kubectl -n tp4-monitoring port-forward svc/tp4-monitoring-grafana 3000:80 | http://localhost:3000/d/tp4-gitops/tp4-gitops-and-workload-observability |
 | Prometheus | kubectl -n tp4-monitoring port-forward svc/tp4-monitoring-prometheus 9090:9090 | http://localhost:9090/alerts |
 | Alertmanager | kubectl -n tp4-monitoring port-forward svc/tp4-monitoring-alertmanager 9093:9093 | http://localhost:9093 |
 | NGINX | kubectl -n tp4-demo port-forward svc/tp4-nginx 8081:80 | http://localhost:8081 |
 
-Both UIs start with the admin username. Retrieve the generated passwords locally when needed.
+Argo CD serves its self-signed lab certificate over the local port-forward. Both UIs start with the admin username. Retrieve the generated passwords locally when needed.
 
 ~~~powershell
 argocd admin initial-password -n argocd
@@ -71,8 +74,8 @@ kubectl -n tp4-demo get pods -w
 1. **Automatic deployment.** Change the overlay replica count from 2 to 3, commit, and push. Argo CD pulls the commit. Watch the desired and available replica counts rise to 3 and the sync counter increase.
 2. **Self-healing.** Run kubectl -n tp4-demo scale deployment/tp4-nginx --replicas=4. The terminal watch can catch the brief OutOfSync state. Argo CD restores the Git value of 3 replicas without a new commit.
 3. **Sync versus health.** Set the overlay's NGINX newTag to tp4-intentionally-missing, commit, and push. The cluster receives the new manifest and Argo CD shows Synced. The new pod cannot pull the image. The Deployment becomes Degraded after its 60-second progress deadline. The rolling update keeps the previously ready pods serving.
-4. **History rollback.** In the Argo CD UI, use App Details to disable auto-sync on tp4-workload. In History and Rollback, choose the last healthy revision and select Rollback. Watch the app recover. It stays OutOfSync while main still points to the bad manifest. Revert the bad commit in Git and push the revert. Re-enable auto-sync with prune and self-heal by applying bootstrap/applications/workload.yaml.
-5. **Metrics and alert recovery.** Push the invalid tag again. In Grafana, follow sync, health, replica, and startup alert panels on the same time axis. Wait for TP4NginxContainerBlocked to reach Firing, which takes two minutes after Prometheus detects the failed pod. Revert and push the bad commit. Watch Argo CD restore health and verify that the alert returns to Normal.
+4. **History rollback.** In the Argo CD UI, use App Details to disable auto-sync on tp4-workload. In History and Rollback, choose the last healthy revision and select Rollback. Watch the app recover. It stays OutOfSync while main still points to the bad manifest. Revert the bad commit in Git and push the revert. Keep auto-sync paused until Argo CD shows the revert commit as Synced and Healthy. This prevents Argo CD from reapplying the invalid image while it still sees the previous Git revision. Then re-enable auto-sync with prune and self-heal by applying bootstrap/applications/workload.yaml.
+5. **Metrics and alert recovery.** Push the invalid tag again. In Grafana, follow sync, health, replica, and startup alert panels on the same time axis. Watch the current replica count include the extra failed pod while the two or three previously healthy replicas keep serving. Wait for TP4NginxContainerBlocked to reach Firing, which takes two minutes after Prometheus detects the failed pod. Revert and push the bad commit. Watch Argo CD restore health and verify that the alert returns to Normal.
 
 ## Dashboard and PromQL
 
@@ -83,7 +86,7 @@ The JSON export lives in [observability/resources/tp4-gitops.json](observability
 | Application sync and health | argocd_app_info{name="tp4-workload"} filtered by sync_status and health_status. The dashboard encodes each state as an exclusive numeric value for its timeline. |
 | Sync history | sum by (phase) (argocd_app_sync_total{name="tp4-workload"}) |
 | Git operations | sum by (request_type) (rate(argocd_git_request_total[2m])) |
-| Desired, available, unavailable | kube_deployment_spec_replicas, kube_deployment_status_replicas_available, and kube_deployment_status_replicas_unavailable filtered by namespace="tp4-demo" and deployment="tp4-nginx". An absent unavailable series is displayed as zero when the Deployment exists. |
+| Desired, current, available, unavailable | kube_deployment_spec_replicas, kube_deployment_status_replicas, kube_deployment_status_replicas_available, and kube_deployment_status_replicas_unavailable filtered by namespace="tp4-demo" and deployment="tp4-nginx". An absent unavailable series is displayed as zero when the Deployment exists. |
 | CPU and memory | rate(container_cpu_usage_seconds_total[2m]) and container_memory_working_set_bytes, filtered to the NGINX pods and summed by container |
 | Restarts and startup failures | increase(kube_pod_container_status_restarts_total[5m]) for restarts and kube_pod_container_status_waiting_reason for failed starts |
 | Application traffic | sum(rate(nginx_http_requests_total{namespace="tp4-demo"}[2m])) |

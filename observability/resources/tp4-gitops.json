@@ -8,7 +8,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "editable": true,
   "refresh": "10s",
   "time": {
@@ -311,7 +311,7 @@
       "id": 4,
       "type": "timeseries",
       "title": "NGINX deployment replicas",
-      "description": "Desired and available replica counts. Unavailable is displayed as zero when all replicas are ready.",
+      "description": "Desired, current, available, and unavailable replicas. During a bad rollout, the current count includes the extra pod while the previous replicas keep serving.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -375,6 +375,16 @@
           },
           "expr": "kube_deployment_status_replicas_unavailable{namespace=\"tp4-demo\",deployment=\"tp4-nginx\"} or (0 * kube_deployment_spec_replicas{namespace=\"tp4-demo\",deployment=\"tp4-nginx\"})",
           "legendFormat": "Unavailable",
+          "range": true
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "kube_deployment_status_replicas{namespace=\"tp4-demo\",deployment=\"tp4-nginx\"}",
+          "legendFormat": "Current",
           "range": true
         }
       ]
