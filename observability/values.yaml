@@ -33,6 +33,10 @@ prometheus:
               storage: 2Gi
 
 grafana:
+  admin:
+    existingSecret: tp4-grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
   defaultDashboardsEnabled: false
   sidecar:
     dashboards:
