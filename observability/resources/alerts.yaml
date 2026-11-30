@@ -1,0 +1,24 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: tp4-workload-alerts
+  labels:
+    release: tp4-monitoring
+spec:
+  groups:
+    - name: tp4.workload
+      rules:
+        - alert: TP4NginxContainerBlocked
+          expr: |
+            max by (namespace, pod, container) (
+              kube_pod_container_status_waiting_reason{
+                namespace="tp4-demo", container="nginx",
+                reason=~"ErrImagePull|ImagePullBackOff|CrashLoopBackOff"
+              }
+            ) > 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: NGINX container blocked in {{ $labels.pod }}
+            description: The NGINX container has been unable to start for at least two minutes. Check the pod events and the image tag in Git.
