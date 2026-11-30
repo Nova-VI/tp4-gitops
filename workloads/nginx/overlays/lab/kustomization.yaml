@@ -8,4 +8,4 @@ replicas:
     count: 2
 images:
   - name: nginxinc/nginx-unprivileged
-    newTag: tp4-intentionally-missing
+    newTag: 1.30.0-alpine
