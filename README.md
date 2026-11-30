@@ -49,7 +49,7 @@ Both Applications should settle at Synced and Healthy. Run each port-forward in 
 | Interface | PowerShell command | Local address |
 | --- | --- | --- |
 | Argo CD | kubectl -n argocd port-forward svc/argocd-server 8080:443 | https://localhost:8080 |
-| Grafana | kubectl -n tp4-monitoring port-forward svc/tp4-monitoring-grafana 3000:80 | http://localhost:3000/d/tp4-gitops/tp4-gitops-and-workload-observability |
+| Grafana | kubectl -n tp4-monitoring port-forward svc/tp4-monitoring-grafana 3000:80 | http://localhost:3000/d/tp4-gitops/tp4-7c-gitops-and-workload-observability |
 | Prometheus | kubectl -n tp4-monitoring port-forward svc/tp4-monitoring-prometheus 9090:9090 | http://localhost:9090/alerts |
 | Alertmanager | kubectl -n tp4-monitoring port-forward svc/tp4-monitoring-alertmanager 9093:9093 | http://localhost:9093 |
 | NGINX | kubectl -n tp4-demo port-forward svc/tp4-nginx 8081:80 | http://localhost:8081 |
